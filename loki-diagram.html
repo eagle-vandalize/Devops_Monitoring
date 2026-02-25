@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Loki + EKS Architecture Diagram</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;500;600;700&family=Syne:wght@400;600;800&display=swap');
+
+  :root {
+    --bg: #070b14;
+    --surface: #0d1425;
+    --surface2: #111827;
+    --border: rgba(255,255,255,0.06);
+    --orange: #f97316;
+    --orange-dim: rgba(249,115,22,0.15);
+    --orange-glow: rgba(249,115,22,0.08);
+    --blue: #38bdf8;
+    --blue-dim: rgba(56,189,248,0.12);
+    --green: #4ade80;
+    --green-dim: rgba(74,222,128,0.12);
+    --purple: #a78bfa;
+    --purple-dim: rgba(167,139,250,0.12);
+    --yellow: #fbbf24;
+    --yellow-dim: rgba(251,191,36,0.12);
+    --text: #e2e8f0;
+    --text-muted: #64748b;
+    --text-dim: #94a3b8;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    font-family: 'IBM Plex Mono', monospace;
+    color: var(--text);
+    min-height: 100vh;
+    padding: 40px 20px 60px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  /* Animated grid background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(255,255,255,0.015) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,0.015) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background:
+      radial-gradient(ellipse 70% 50% at 15% 10%, rgba(249,115,22,0.07) 0%, transparent 60%),
+      radial-gradient(ellipse 50% 40% at 85% 85%, rgba(56,189,248,0.06) 0%, transparent 60%),
+      radial-gradient(ellipse 40% 30% at 50% 50%, rgba(167,139,250,0.04) 0%, transparent 60%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .wrapper {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 980px;
+  }
+
+  /* ─── Header ─── */
+  .header {
+    text-align: center;
+    margin-bottom: 52px;
+    animation: fadeDown 0.6s ease both;
+  }
+
+  .header-eyebrow {
+    font-size: 10px;
+    letter-spacing: 4px;
+    text-transform: uppercase;
+    color: var(--orange);
+    margin-bottom: 12px;
+    opacity: 0.8;
+  }
+
+  .header h1 {
+    font-family: 'Syne', sans-serif;
+    font-size: clamp(24px, 4vw, 40px);
+    font-weight: 800;
+    letter-spacing: -1px;
+    line-height: 1.1;
+    color: var(--text);
+  }
+
+  .header h1 span {
+    background: linear-gradient(135deg, var(--orange), var(--yellow));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .header-sub {
+    margin-top: 14px;
+    font-size: 12px;
+    color: var(--text-muted);
+    letter-spacing: 1px;
+  }
+
+  /* ─── Main diagram canvas ─── */
+  .canvas {
+    position: relative;
+    width: 100%;
+  }
+
+  /* ─── Section Labels ─── */
+  .section-label {
+    font-size: 9px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    padding: 3px 10px;
+    border-radius: 3px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 14px;
+    font-weight: 600;
+  }
+
+  .label-aws { background: var(--orange-dim); color: var(--orange); border: 1px solid rgba(249,115,22,0.25); }
+  .label-eks { background: var(--blue-dim); color: var(--blue); border: 1px solid rgba(56,189,248,0.25); }
+  .label-ns  { background: var(--green-dim); color: var(--green); border: 1px solid rgba(74,222,128,0.25); }
+
+  /* ─── Region wrapper ─── */
+  .region {
+    border-radius: 16px;
+    padding: 24px;
+    position: relative;
+    animation: fadeUp 0.5s ease both;
+  }
+
+  .region-aws {
+    border: 1px solid rgba(249,115,22,0.2);
+    background: rgba(249,115,22,0.025);
+    margin-bottom: 0;
+  }
+
+  .region-eks {
+    border: 1px solid rgba(56,189,248,0.18);
+    background: rgba(56,189,248,0.025);
+    margin: 0 0 20px 0;
+    animation-delay: 0.1s;
+  }
+
+  .region-ns {
+    border: 1px dashed rgba(74,222,128,0.25);
+    background: rgba(74,222,128,0.02);
+    border-radius: 12px;
+    padding: 20px;
+    animation-delay: 0.2s;
+  }
+
+  /* ─── Cards ─── */
+  .card {
+    border-radius: 10px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    position: relative;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+    cursor: default;
+  }
+
+  .card:hover {
+    transform: translateY(-3px);
+  }
+
+  .card-orange { background: var(--orange-glow); border: 1px solid rgba(249,115,22,0.3); }
+  .card-orange:hover { box-shadow: 0 8px 30px rgba(249,115,22,0.15); }
+
+  .card-blue { background: var(--blue-dim); border: 1px solid rgba(56,189,248,0.25); }
+  .card-blue:hover { box-shadow: 0 8px 30px rgba(56,189,248,0.12); }
+
+  .card-green { background: var(--green-dim); border: 1px solid rgba(74,222,128,0.25); }
+  .card-green:hover { box-shadow: 0 8px 30px rgba(74,222,128,0.12); }
+
+  .card-purple { background: var(--purple-dim); border: 1px solid rgba(167,139,250,0.25); }
+  .card-purple:hover { box-shadow: 0 8px 30px rgba(167,139,250,0.12); }
+
+  .card-yellow { background: var(--yellow-dim); border: 1px solid rgba(251,191,36,0.25); }
+  .card-yellow:hover { box-shadow: 0 8px 30px rgba(251,191,36,0.12); }
+
+  .card-icon { font-size: 26px; line-height: 1; }
+  .card-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    text-align: center;
+    letter-spacing: 0.3px;
+  }
+  .card-sub {
+    font-size: 10px;
+    color: var(--text-muted);
+    text-align: center;
+    line-height: 1.5;
+  }
+  .card-badge {
+    font-size: 9px;
+    padding: 2px 8px;
+    border-radius: 20px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+  .badge-orange { background: rgba(249,115,22,0.2); color: var(--orange); }
+  .badge-blue   { background: rgba(56,189,248,0.2); color: var(--blue); }
+  .badge-green  { background: rgba(74,222,128,0.2); color: var(--green); }
+  .badge-purple { background: rgba(167,139,250,0.2); color: var(--purple); }
+  .badge-yellow { background: rgba(251,191,36,0.2); color: var(--yellow); }
+
+  /* ─── Grids ─── */
+  .row { display: flex; gap: 14px; align-items: stretch; }
+  .row-center { justify-content: center; }
+  .col { display: flex; flex-direction: column; gap: 14px; }
+
+  .node-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+
+  .node-card {
+    background: rgba(56,189,248,0.05);
+    border: 1px solid rgba(56,189,248,0.15);
+    border-radius: 8px;
+    padding: 10px;
+    text-align: center;
+    font-size: 10px;
+    color: var(--blue);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+
+  /* ─── Flow arrows (SVG) ─── */
+  .flow-svg {
+    display: block;
+    width: 100%;
+    overflow: visible;
+  }
+
+  /* ─── Animated dots on arrows ─── */
+  @keyframes moveDot {
+    0% { offset-distance: 0%; opacity: 0; }
+    10% { opacity: 1; }
+    90% { opacity: 1; }
+    100% { offset-distance: 100%; opacity: 0; }
+  }
+
+  .flow-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    position: absolute;
+    offset-rotate: 0deg;
+    animation: moveDot 2s linear infinite;
+  }
+
+  /* ─── Horizontal connector row ─── */
+  .connector {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0;
+    margin: 12px 0;
+    position: relative;
+  }
+
+  .arrow-h {
+    display: flex;
+    align-items: center;
+    flex: 1;
+    max-width: 80px;
+  }
+
+  .arrow-h-line {
+    flex: 1;
+    height: 2px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .arrow-h-line::after {
+    content: '';
+    position: absolute;
+    top: 0; left: -100%;
+    width: 40%;
+    height: 100%;
+    animation: slideRight 1.8s ease-in-out infinite;
+  }
+
+  .arrow-tip {
+    font-size: 14px;
+    line-height: 1;
+  }
+
+  .ah-orange .arrow-h-line { background: rgba(249,115,22,0.2); }
+  .ah-orange .arrow-h-line::after { background: linear-gradient(90deg, transparent, var(--orange)); }
+  .ah-orange .arrow-tip { color: var(--orange); }
+
+  .ah-blue .arrow-h-line { background: rgba(56,189,248,0.2); }
+  .ah-blue .arrow-h-line::after { background: linear-gradient(90deg, transparent, var(--blue)); }
+  .ah-blue .arrow-tip { color: var(--blue); }
+
+  .ah-purple .arrow-h-line { background: rgba(167,139,250,0.2); }
+  .ah-purple .arrow-h-line::after { background: linear-gradient(90deg, transparent, var(--purple)); }
+  .ah-purple .arrow-tip { color: var(--purple); }
+
+  @keyframes slideRight {
+    0% { left: -100%; }
+    100% { left: 200%; }
+  }
+
+  /* ─── Vertical arrow ─── */
+  .arrow-v {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding: 6px 0;
+  }
+
+  .arrow-v-line {
+    width: 2px;
+    height: 36px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .arrow-v-line::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: -100%;
+    width: 100%;
+    height: 40%;
+    animation: slideDown 1.8s ease-in-out infinite;
+  }
+
+  .av-orange .arrow-v-line { background: rgba(249,115,22,0.2); }
+  .av-orange .arrow-v-line::after { background: linear-gradient(180deg, transparent, var(--orange)); }
+  .av-orange .arrow-tip { color: var(--orange); font-size: 14px; }
+
+  .av-blue .arrow-v-line { background: rgba(56,189,248,0.2); }
+  .av-blue .arrow-v-line::after { background: linear-gradient(180deg, transparent, var(--blue)); }
+  .av-blue .arrow-tip { color: var(--blue); font-size: 14px; }
+
+  @keyframes slideDown {
+    0% { top: -100%; }
+    100% { top: 200%; }
+  }
+
+  .arrow-label-v {
+    font-size: 9px;
+    color: var(--text-muted);
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    text-align: center;
+  }
+
+  /* ─── Security strip ─── */
+  .security-strip {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    justify-content: center;
+    margin-bottom: 20px;
+  }
+
+  .sec-tag {
+    font-size: 10px;
+    padding: 5px 12px;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-weight: 500;
+  }
+
+  .sec-tag.iam    { background: rgba(249,115,22,0.1); color: var(--orange); border: 1px solid rgba(249,115,22,0.2); }
+  .sec-tag.oidc   { background: rgba(167,139,250,0.1); color: var(--purple); border: 1px solid rgba(167,139,250,0.2); }
+  .sec-tag.irsa   { background: rgba(74,222,128,0.1); color: var(--green); border: 1px solid rgba(74,222,128,0.2); }
+  .sec-tag.policy { background: rgba(251,191,36,0.1); color: var(--yellow); border: 1px solid rgba(251,191,36,0.2); }
+
+  /* ─── Flow pipeline footer ─── */
+  .pipeline {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 0;
+    margin-top: 40px;
+    padding: 20px;
+    background: var(--surface);
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    animation: fadeUp 0.5s 0.4s ease both;
+  }
+
+  .pipe-step {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 0 16px;
+  }
+
+  .pipe-icon { font-size: 22px; }
+  .pipe-name {
+    font-family: 'Syne', sans-serif;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text-dim);
+    text-align: center;
+  }
+  .pipe-desc { font-size: 9px; color: var(--text-muted); text-align: center; letter-spacing: 0.5px; }
+
+  .pipe-arrow {
+    font-size: 18px;
+    color: rgba(255,255,255,0.1);
+    padding: 0 4px;
+    position: relative;
+  }
+
+  .pipe-arrow::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    font-size: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    animation: pipeFlow 2s ease-in-out infinite;
+  }
+
+  @keyframes pipeFlow {
+    0%, 100% { opacity: 0.15; }
+    50% { opacity: 0.6; }
+  }
+
+  /* ─── Animations ─── */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(16px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes fadeDown {
+    from { opacity: 0; transform: translateY(-12px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+
+  .live-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--green);
+    display: inline-block;
+    animation: pulse 1.5s ease-in-out infinite;
+  }
+
+  /* ─── Responsive ─── */
+  @media (max-width: 680px) {
+    .row { flex-direction: column; }
+    .node-grid { grid-template-columns: repeat(2, 1fr); }
+    .pipe-step { padding: 0 10px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrapper">
+
+  <!-- Header -->
+  <div class="header">
+    <div class="header-eyebrow">● Architecture Diagram</div>
+    <h1>Centralized Logging on <span>EKS</span></h1>
+    <div class="header-sub">Loki · Promtail · S3 · Amazon Managed Grafana &nbsp;|&nbsp; <span class="live-dot"></span> Live Data Flow</div>
+  </div>
+
+  <!-- AWS Region -->
+  <div class="region region-aws">
+    <div class="section-label label-aws">☁️ AWS Cloud — us-east-1</div>
+
+    <!-- IAM Security strip -->
+    <div class="security-strip">
+      <div class="sec-tag iam">🔐 IAM Role: LokiS3Role</div>
+      <div class="sec-tag policy">📋 IAM Policy: eks-loki-s3-policy</div>
+      <div class="sec-tag oidc">🔑 OIDC Provider</div>
+      <div class="sec-tag irsa">✅ IRSA Enabled</div>
+    </div>
+
+    <!-- EKS Cluster -->
+    <div class="region region-eks">
+      <div class="section-label label-eks">⚙️ EKS Cluster</div>
+
+      <!-- Worker Nodes -->
+      <div class="node-grid">
+        <div class="node-card">🖥️ Worker Node 1</div>
+        <div class="node-card">🖥️ Worker Node 2</div>
+        <div class="node-card">🖥️ Worker Node 3</div>
+      </div>
+
+      <!-- Monitoring Namespace -->
+      <div class="region region-ns">
+        <div class="section-label label-ns">📦 namespace: monitoring</div>
+
+        <!-- Main component row -->
+        <div class="connector">
+          <!-- Promtail -->
+          <div class="card card-green" style="min-width:145px; flex:1; max-width:180px;">
+            <div class="card-icon">📡</div>
+            <div class="card-title">Promtail</div>
+            <div class="card-badge badge-green">DaemonSet</div>
+            <div class="card-sub">Runs on every node<br>Scrapes pod logs<br>Port 3101</div>
+          </div>
+
+          <!-- Arrow: Promtail → Loki -->
+          <div class="arrow-h ah-orange" style="max-width:64px;">
+            <div class="arrow-h-line"></div>
+            <div class="arrow-tip">▶</div>
+          </div>
+
+          <!-- Loki -->
+          <div class="card card-orange" style="min-width:145px; flex:1; max-width:180px;">
+            <div class="card-icon">🗂️</div>
+            <div class="card-title">Loki</div>
+            <div class="card-badge badge-orange">StatefulSet</div>
+            <div class="card-sub">Log aggregation<br>Indexes & queries<br>Port 3100</div>
+          </div>
+
+          <!-- Arrow: Loki → NLB -->
+          <div class="arrow-h ah-blue" style="max-width:64px;">
+            <div class="arrow-h-line"></div>
+            <div class="arrow-tip">▶</div>
+          </div>
+
+          <!-- NLB -->
+          <div class="card card-blue" style="min-width:145px; flex:1; max-width:180px;">
+            <div class="card-icon">⚖️</div>
+            <div class="card-title">NLB Service</div>
+            <div class="card-badge badge-blue">LoadBalancer</div>
+            <div class="card-sub">Network Load Balancer<br>Exposes Loki<br>Port 3100</div>
+          </div>
+        </div>
+
+        <!-- Ingress below -->
+        <div style="display:flex; justify-content:center; margin-top:12px;">
+          <div class="card card-blue" style="flex-direction:row; gap:14px; padding:12px 24px; max-width:380px; width:100%;">
+            <div class="card-icon" style="font-size:20px;">🌐</div>
+            <div style="text-align:left;">
+              <div class="card-title" style="font-size:12px; text-align:left;">NGINX Ingress Controller</div>
+              <div class="card-sub" style="text-align:left; margin-top:4px;">Routes external traffic into the cluster · Helm installed</div>
+            </div>
+            <div class="card-badge badge-blue" style="align-self:center; white-space:nowrap;">Ingress</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Arrow down: Loki → S3 -->
+    <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:20px; margin-top:0;">
+
+      <!-- S3 -->
+      <div style="flex:1; display:flex; flex-direction:column; align-items:center;">
+        <div class="arrow-v av-orange">
+          <div class="arrow-v-line"></div>
+          <div class="arrow-tip">▼</div>
+          <div class="arrow-label-v">Logs via IRSA</div>
+        </div>
+        <div class="card card-yellow" style="width:100%; max-width:280px;">
+          <div class="card-icon">🪣</div>
+          <div class="card-title">S3 Bucket</div>
+          <div class="card-badge badge-yellow">Persistent Storage</div>
+          <div class="card-sub">loki-logs-storage<br>Encrypted at rest<br>BoltDB Shipper → S3</div>
+        </div>
+      </div>
+
+      <!-- Grafana -->
+      <div style="flex:1; display:flex; flex-direction:column; align-items:center;">
+        <div class="arrow-v av-blue">
+          <div class="arrow-v-line"></div>
+          <div class="arrow-tip">▼</div>
+          <div class="arrow-label-v">Query via port 3100</div>
+        </div>
+        <div class="card card-purple" style="width:100%; max-width:280px;">
+          <div class="card-icon">📊</div>
+          <div class="card-title">Amazon Grafana</div>
+          <div class="card-badge badge-purple">Managed Workspace</div>
+          <div class="card-sub">Same VPC as EKS<br>Inbound rule: 3100<br>Dashboards & alerts</div>
+        </div>
+      </div>
+
+    </div>
+
+  </div>
+
+  <!-- Pipeline footer -->
+  <div class="pipeline">
+    <div class="pipe-step">
+      <div class="pipe-icon">📝</div>
+      <div class="pipe-name">App Pods</div>
+      <div class="pipe-desc">Generate logs</div>
+    </div>
+    <div class="pipe-arrow">→</div>
+    <div class="pipe-step">
+      <div class="pipe-icon">📡</div>
+      <div class="pipe-name">Promtail</div>
+      <div class="pipe-desc">Collects & scrapes</div>
+    </div>
+    <div class="pipe-arrow">→</div>
+    <div class="pipe-step">
+      <div class="pipe-icon">🗂️</div>
+      <div class="pipe-name">Loki</div>
+      <div class="pipe-desc">Aggregates & indexes</div>
+    </div>
+    <div class="pipe-arrow">→</div>
+    <div class="pipe-step">
+      <div class="pipe-icon">🪣</div>
+      <div class="pipe-name">S3</div>
+      <div class="pipe-desc">Stores persistently</div>
+    </div>
+    <div class="pipe-arrow">→</div>
+    <div class="pipe-step">
+      <div class="pipe-icon">📊</div>
+      <div class="pipe-name">Grafana</div>
+      <div class="pipe-desc">Visualizes & alerts</div>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>
