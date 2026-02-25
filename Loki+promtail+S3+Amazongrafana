@@ -1,0 +1,18 @@
+Setup of Loki + promtail + S3 + Amazon managed grafana + NLB 
+
+
+- created a s3 bucket.
+- create a policy.
+- create a iam role with attach policy.
+- attach the trust policy in iam role for that eks.
+- create a SA in eks with that role arn.
+- use helm command to install grafana package. and update the grafana
+- create a loki-values.yaml and put the values given in file listed below.
+- check if ingresscontroller is installed or not if not install it.
+- check the eks oai id is listed in your eks.
+- helm apply loki with loki-values.yaml
+- check pods logs
+- if all working then check s3 getting the data or not.
+- create a workspace in amazon grafana with attaching the same vpc of eks with attaching inbound rule for 3100
+- create nlb with loki-nlb.yaml 
+- follow the steps listed in the docs.
